@@ -1,0 +1,43 @@
+# Wax LED candle: example build with the carrier PCB "Battery Light Switch v7", 3 x AA, no power switch.
+# Printed parts, wiring and assembly: examples/wax-candle/README.md in this repository.
+#
+# Wiring at J1 (4-pin screw terminal):
+#   1 BAT+    red wire of the battery holder
+#   2 LIGHT+  150 ohm -> anode of LED 1 (5 mm, clear, flame)  and  390 ohm -> anode of LED 2 (3 mm, diffused, body)
+#   3 LIGHT-  cathodes of both LEDs
+#   4 BAT-    black wire of the battery holder
+#   R5        wire bridge (each LED has its own series resistor in its lead)
+# With fresh cells (4.8 V): 12 mA through LED 1 and about 5 mA through LED 2.
+#
+# Files in the ESPHome folder: this file and the folder battery_light_switch/ from firmware/ of this repository.
+# secrets.yaml needs openthread_tlv and api_encryption_key, see firmware/secrets.example.yaml.
+
+substitutions:
+  language: "en"                  # entity names: "en" (English) or "de" (German), set before compiling
+  device_name: wax-led-candle     # host name, unique for every light: lower case and hyphens
+  friendly_name: Wax LED candle   # name in HA; entity IDs: light.wax_led_candle, sensor.wax_led_candle_battery ...
+  cells: "3"
+  battery_factor: "3.0"           # calibrate once with a multimeter: 3.0 x (multimeter reading / displayed voltage)
+  # Power saving: switching within about 2 s instead of 0.6 s
+  # poll_period: 1s
+  # idle_loop_ms: "1000"
+
+packages:
+  names: !include battery_light_switch/names_${language}.yaml
+  base: !include battery_light_switch/base.yaml
+
+# Bare LEDs: dimming and the candle effect are on from the first start.
+# Both stay adjustable in Home Assistant and are stored on the device.
+switch:
+  - id: !extend dim_fx
+    restore_mode: RESTORE_DEFAULT_ON
+
+select:
+  - id: !extend start_effect
+    initial_option: ${opt_start_restore}   # the first time "candle normal", then the effect chosen last
+
+# Commissioning on USB only (take the batteries out first), then uncomment:
+# nrf52_low_power:
+#   disable_usb_uart: false
+# logger:
+#   level: DEBUG

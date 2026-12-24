@@ -1,0 +1,412 @@
+# Battery light switch: shared configuration of all lights on the PCB v7 (2, 3 or 4 cells)
+# Included by the device files (lantern-balcony.yaml, ...). Needs the substitutions device_name,
+# friendly_name, cells and battery_factor and the names from names_<language>.yaml.
+#
+# Light: PWM on D0 (gate Q1), dimmable, candle effects (candle.h, adapted from an MIT-licensed project,
+# see LICENSE): five presets from calm to windy and a custom one set with five numbers in HA.
+# Settings are entities in HA (category configuration)
+# and stored on the device, so they also work without HA.
+
+substitutions:
+  # Start values of the settings, used until they are changed in HA for the first time.
+  # The five numbers only act on the effect "my settings:"; the start values equal the preset "normal".
+  flicker_strength: "40"          # %, variation around the base level
+  flicker_jitter: "20"            # %, low = calm and sluggish, high = jumpy
+  flicker_speed: "100"            # %, how often the flame picks a new target (100 % = every 90 to 240 ms)
+  dip_rate: "6"                   # %, chance of a short dip per new target, 4 to 12 % is already clearly visible
+  dip_depth: "50"                 # %, how far a dip drops the level
+  fallback_delay: "60"            # s, wait for HA after power-on before the fallback switches the light on
+  # Reaction time: a command waits for the next poll of the parent router and, while the light is off,
+  # for the next run of the main loop (incoming data does not wake the loop on nRF52). Worst case
+  # poll_period + idle_loop_ms. 500 ms / 100 ms: on within about 0.6 s, off within about 0.5 s,
+  # calculated 50 to 60 uA standby. 1 s / 1000 ms: on within about 2 s, off within about 1 s, calculated
+  # 30 to 35 uA (29 uA measured on a comparable nRF52840 build without regulator and divider).
+  # Both can be overridden in the device file.
+  poll_period: 500ms              # how often the sleepy end device asks its parent router for messages
+  idle_loop_ms: "100"             # main loop interval in ms while the light is off (16 ms while on)
+  # Battery level of alkaline cells: per cell 1.1 V = 0 %, 1.5 V = 100 %
+  cell_empty: "1.1"
+  cell_full: "1.5"
+
+# Power-saving helper, pinned version: turns off USB console and UART
+# and puts the external flash of the XIAO to sleep.
+external_components:
+  - source: github://carsten19/esphome-bthome@v0.4.1-nrf52
+    components: [nrf52_low_power]
+  # Two fixes that updates over Thread (ota: below) need on the XIAO nRF52840, one for the build and one
+  # for the stack of the receiver, see components/xiao_ota_fix/__init__.py. Remove it once ESPHome has both.
+  - source:
+      type: local
+      path: battery_light_switch/components   # path relative to the device file
+    components: [xiao_ota_fix]
+
+xiao_ota_fix:
+
+nrf52_low_power:
+  disable_usb_uart: true          # override with false in the device file for commissioning
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  includes:
+    - battery_light_switch/candle.h   # path relative to the device file
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: 'App.set_loop_interval(${idle_loop_ms});'   # slower main loop while the light is off: saves current
+        - script.execute: power_on_start
+
+nrf52:
+  board: xiao_ble                 # bootloader (Adafruit, UF2) follows from the board
+  dcdc: true                      # DC/DC converter of the nRF52840: less current while transmitting
+
+network:
+  enable_ipv6: true
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+  reboot_timeout: 0s              # do not reboot while HA is away for a while (update, restart)
+
+openthread:
+  tlv: !secret openthread_tlv
+  device_type: MTD                # end device, routes nothing
+  poll_period: ${poll_period}     # sleeps in between, see substitutions
+
+# Updates over Thread: MCUmgr over UDP, "Install" -> "Wirelessly" in the Device Builder. The flash then holds
+# MCUboot (second stage after the Adafruit bootloader) and two image slots. MCUboot can swap in images of up
+# to 389,120 bytes; this firmware takes about 385,000 to 387,000. The first install with this block goes over
+# USB (UF2), because it also writes MCUboot. Built with ESPHome 2026.11.2, 2026.12.1 and 2026.12.2, run on a module with 2026.12.2.
+# After an update the light comes back as it was before, see the script power_on_start.
+ota:
+  - platform: zephyr_mcumgr
+    transport:
+      udp: true
+
+preferences:
+  flash_write_interval: 10s       # stored settings and the last state reach the flash within 10 s
+                                  # (only changed values are written)
+
+globals:
+  - id: last_on                   # last state of the light, for "restore last" after power-on and after an update
+    type: bool
+    restore_value: true
+    initial_value: "true"         # a new device has no last state yet: its first start switches the light on
+  - id: last_brightness           # last brightness and effect, restored after an update
+    type: float
+    restore_value: true
+    initial_value: "1.0"
+  - id: last_effect               # 0 = none, 1 to 6 = effects of the light, -1 = none chosen yet
+    type: int
+    restore_value: true
+    initial_value: "-1"
+  - id: last_build                # build time of the firmware that ran last, tells an update from a power-on
+    type: uint32_t
+    restore_value: true
+    initial_value: "0"
+  - id: start_decided             # false until power_on_start runs: the light reports "off" once during its own
+    type: bool                    # setup, which must not overwrite last_on
+    initial_value: "false"
+  - id: lit                       # light on at the last state change, see on_state of the light
+    type: bool
+    initial_value: "false"
+
+output:
+  - platform: zephyr_pwm
+    id: q1_pwm
+    pin: P0.02                    # D0 → gate Q1 (R6 holds it low until the firmware runs)
+    frequency: 2kHz               # 8,000 steps, fine enough for flicker at the lowest brightness
+  - platform: template
+    id: q1_output
+    type: float
+    write_action:
+      # without "dimming and effects" the light only knows off and full on (no PWM)
+      - lambda: 'id(q1_pwm).set_level((state > 0.0f && !id(dim_fx).state) ? 1.0f : battery_light_switch::dim_curve(state));'
+
+light:
+  - platform: monochromatic
+    id: main_light
+    name: None                    # the light takes the device name in HA
+    output: q1_output
+    gamma_correct: 1.0            # dim_curve() in candle.h does it, for steady light and candle effects alike
+    default_transition_length: 0s
+    restore_mode: ALWAYS_OFF      # gate LOW right after power-on, script power_on_start decides
+    on_turn_on:
+      - lambda: 'App.set_loop_interval(16);'      # the candle effect needs a fast main loop
+      - globals.set:
+          id: last_on
+          value: "true"
+      # "Effect on switch-on": option 0 is "off", options 1 to 6 are the effects in the order of the list
+      # below, option 7 is the effect chosen last ("candle normal" as long as none was chosen).
+      # Only if the light was switched on without an effect.
+      - lambda: |-
+          int effect = (int) id(start_effect).active_index().value_or(0);
+          if (effect == 7)
+            effect = id(last_effect) < 0 ? 3 : id(last_effect);
+          if (effect > 0 && id(dim_fx).state && id(main_light).get_current_effect_index() == 0)
+            id(main_light).turn_on().set_effect((uint32_t) effect).perform();
+    on_turn_off:
+      - lambda: 'App.set_loop_interval(${idle_loop_ms});'
+      - lambda: 'if (id(start_decided)) id(last_on) = false;'
+    on_state:
+      - lambda: |-
+          if (id(main_light).remote_values.is_on()) {
+            id(last_brightness) = id(main_light).remote_values.get_brightness();
+            // Switching on always starts without an effect: that is not a choice, unlike "None" while the light is on
+            const int effect = (int) id(main_light).get_current_effect_index();
+            if (id(dim_fx).state && (effect > 0 || id(lit)))
+              id(last_effect) = effect;
+          }
+          id(lit) = id(main_light).remote_values.is_on();
+    effects:
+      # Same order as the options of "effect on switch-on". Values of the presets:
+      # {strength, jitter, speed, dip chance, dip depth} as fractions of the five flicker numbers
+      # (speed 1.0 = 100 % = new target every 90 to 240 ms), so every preset can be set there as well.
+      - lambda:
+          name: ${name_effect_calm}
+          update_interval: 30ms
+          lambda: 'battery_light_switch::candle_step(id(q1_pwm), id(main_light), id(dim_fx).state, {0.15f, 0.10f, 0.50f, 0.01f, 0.25f});'
+      - lambda:
+          name: ${name_effect_gentle}
+          update_interval: 30ms
+          lambda: 'battery_light_switch::candle_step(id(q1_pwm), id(main_light), id(dim_fx).state, {0.25f, 0.15f, 0.75f, 0.03f, 0.35f});'
+      - lambda:
+          name: ${name_effect_normal}
+          update_interval: 30ms
+          lambda: 'battery_light_switch::candle_step(id(q1_pwm), id(main_light), id(dim_fx).state, {0.40f, 0.20f, 1.00f, 0.06f, 0.50f});'
+      - lambda:
+          name: ${name_effect_lively}
+          update_interval: 30ms
+          lambda: 'battery_light_switch::candle_step(id(q1_pwm), id(main_light), id(dim_fx).state, {0.50f, 0.30f, 1.50f, 0.09f, 0.55f});'
+      - lambda:
+          name: ${name_effect_windy}
+          update_interval: 30ms
+          lambda: 'battery_light_switch::candle_step(id(q1_pwm), id(main_light), id(dim_fx).state, {0.65f, 0.50f, 2.25f, 0.15f, 0.65f});'
+      - lambda:
+          name: ${name_effect_custom}
+          update_interval: 30ms
+          lambda: |-
+            using battery_light_switch::percent;
+            battery_light_switch::candle_step(id(q1_pwm), id(main_light), id(dim_fx).state, {
+                percent(id(fx_strength).state, ${flicker_strength} / 100.0f),
+                percent(id(fx_jitter).state, ${flicker_jitter} / 100.0f),
+                percent(id(fx_speed).state, ${flicker_speed} / 100.0f),
+                percent(id(fx_dip_rate).state, ${dip_rate} / 100.0f),
+                percent(id(fx_dip_depth).state, ${dip_depth} / 100.0f)});
+
+script:
+  # After power-on (switch S2 of the light, battery change): "On" switches the light on right away.
+  # "Restore last" restores the last state; if it was off, the module waits for HA. If HA does not
+  # connect within "fallback after", the light switches on and "after power-on" changes to "On",
+  # so S2 works as a normal switch from then on.
+  # The first start of a newly installed firmware is no power-on: it restores the light as it was
+  # before the update (on or off, brightness, effect), whatever "after power-on" says.
+  - id: power_on_start
+    mode: single
+    then:
+      - globals.set:
+          id: start_decided
+          value: "true"
+      - if:
+          condition:
+            lambda: |-
+              const uint32_t build = (uint32_t) App.get_build_time();
+              const bool updated = id(last_build) != build;
+              id(last_build) = build;
+              return updated;
+          then:
+            - script.execute: restore_after_update
+          else:
+            - if:
+                condition:
+                  lambda: 'return id(start_mode).active_index().value_or(0) == 0 || id(last_on);'
+                then:
+                  - light.turn_on: main_light
+                else:
+                  - wait_until:
+                      condition:
+                        api.connected:
+                      timeout: !lambda 'return (uint32_t) (id(fallback_delay_s).state * 1000.0f);'
+                  - if:
+                      condition:
+                        not:
+                          api.connected:
+                      then:
+                        - select.set_index:
+                            id: start_mode
+                            index: 0
+                        - light.turn_on: main_light
+  - id: restore_after_update
+    mode: single
+    then:
+      - lambda: |-
+          const bool on = id(last_on);
+          const int effect = id(last_effect);   // copies, the calls below change the globals
+          auto call = id(main_light).make_call();
+          call.set_state(on);
+          call.set_brightness(id(last_brightness));
+          if (on && effect > 0 && id(dim_fx).state)
+            call.set_effect((uint32_t) effect);
+          call.perform();
+          // The light was on without an effect: undo the "effect on switch-on" that on_turn_on just started
+          if (on && effect == 0 && id(main_light).get_current_effect_index() != 0)
+            id(main_light).turn_on().set_effect((uint32_t) 0).perform();
+  # Writes the current level again, e.g. after "dimming and effects" was switched.
+  - id: apply_output
+    then:
+      - lambda: |-
+          float level = 0.0f;
+          if (id(main_light).current_values.is_on())
+            id(main_light).current_values_as_brightness(&level);
+          id(q1_output).set_level(level);
+
+switch:
+  - platform: template
+    id: dim_fx
+    name: ${name_dim_fx}
+    icon: mdi:brightness-6
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF   # off: only on and off, for lights with their own electronics
+    on_turn_on:
+      - script.execute: apply_output
+    on_turn_off:
+      - if:
+          condition:
+            light.is_on: main_light
+          then:
+            - light.control:
+                id: main_light
+                effect: "None"
+      - script.execute: apply_output
+
+number:
+  - platform: template
+    id: fx_strength
+    name: ${name_flicker_strength}
+    icon: mdi:candle
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${flicker_strength}
+    min_value: 0
+    max_value: 100
+    step: 5
+    unit_of_measurement: "%"
+  - platform: template
+    id: fx_jitter
+    name: ${name_flicker_jitter}
+    icon: mdi:candle
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${flicker_jitter}
+    min_value: 5
+    max_value: 100
+    step: 5
+    unit_of_measurement: "%"
+  - platform: template
+    id: fx_speed
+    name: ${name_flicker_speed}
+    icon: mdi:candle
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${flicker_speed}
+    min_value: 25
+    max_value: 400
+    step: 25
+    unit_of_measurement: "%"
+  - platform: template
+    id: fx_dip_rate
+    name: ${name_dip_rate}
+    icon: mdi:candle
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${dip_rate}
+    min_value: 0
+    max_value: 30
+    step: 1
+    unit_of_measurement: "%"
+  - platform: template
+    id: fx_dip_depth
+    name: ${name_dip_depth}
+    icon: mdi:candle
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${dip_depth}
+    min_value: 0
+    max_value: 100
+    step: 5
+    unit_of_measurement: "%"
+  - platform: template
+    id: fallback_delay_s
+    name: ${name_fallback_delay}
+    icon: mdi:timer-outline
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${fallback_delay}
+    min_value: 10
+    max_value: 120
+    step: 5
+    unit_of_measurement: s
+    mode: box
+
+select:
+  - platform: template
+    id: start_mode
+    name: ${name_start_mode}
+    icon: mdi:power
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    options:
+      - ${opt_start_on}
+      - ${opt_start_restore}
+    initial_option: ${opt_start_on}
+  - platform: template
+    id: start_effect
+    name: ${name_start_effect}
+    icon: mdi:candle
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    options:                      # same order as the effects of the light, "off" first, "restore last" at the end
+      - ${opt_effect_off}
+      - ${name_effect_calm}
+      - ${name_effect_gentle}
+      - ${name_effect_normal}
+      - ${name_effect_lively}
+      - ${name_effect_windy}
+      - ${name_effect_custom}
+      - ${opt_start_restore}
+    initial_option: ${opt_effect_off}
+
+sensor:
+  - platform: adc
+    pin: AIN1                     # D1 (P0.03), centre of the divider R3/R4 on the PCB
+    id: battery_voltage
+    name: ${name_battery_voltage}
+    update_interval: 1h
+    samples: 8
+    accuracy_decimals: 2
+    filters:
+      - multiply: ${battery_factor}
+    on_value:
+      - component.update: battery_level
+  - platform: template
+    id: battery_level
+    name: ${name_battery}
+    unit_of_measurement: "%"
+    device_class: battery
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: never        # updated with every new voltage
+    lambda: |-
+      const float v = id(battery_voltage).state;
+      if (std::isnan(v)) return NAN;
+      const float pct = (v / ${cells}.0f - ${cell_empty}f) / (${cell_full}f - ${cell_empty}f) * 100.0f;
+      return clamp(pct, 0.0f, 100.0f);

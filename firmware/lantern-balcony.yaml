@@ -1,0 +1,37 @@
+# Battery light switch: Thread switch module on the carrier PCB "Battery Light Switch v7" (2, 3 or 4 cells)
+# Seeed Studio XIAO nRF52840 on pin headers, powered from the batteries of the light via J1
+# (4-pin screw terminal or JST-XH). Circuit on the PCB:
+#   J1 pin 1 (battery + after S2) → U2 (HT7333-A, 3.3 V) → 3V3; below 3.3 V U2 passes the battery through
+#   battery + → R3 2 MΩ → D1 (AIN1) → R4 1 MΩ ∥ C4 100 nF → GND
+#   D0 (P0.02) → gate Q1 (IRLML6244, R6 1 MΩ pull-down), source → GND, drain → J1 pin 3 (light −)
+# Requires: ESPHome with OpenThread on nRF52 and a Thread border router (OTBR) in Home Assistant
+#
+# Files in the ESPHome folder: this file and the folder battery_light_switch/ (base.yaml, candle.h, names_de.yaml,
+# names_en.yaml, components/xiao_ota_fix/__init__.py).
+# secrets.yaml needs:
+#   openthread_tlv: active dataset of the Thread network (hex), in HA: Thread → network information
+#   api_encryption_key: 32 bytes Base64, e.g. from: openssl rand -base64 32
+# One copy per light, named after the light (lantern-balcony.yaml, star-window.yaml, ...):
+# change device_name and friendly_name, the rest only if needed.
+
+substitutions:
+  language: "en"                  # entity names: "en" (English) or "de" (German), set before compiling
+  device_name: lantern-balcony    # host name, unique for every light: lower case and hyphens
+  friendly_name: Lantern balcony  # name of the light in HA; the entity IDs follow it:
+                                  # light.lantern_balcony, sensor.lantern_balcony_battery, ...
+  cells: "3"                      # number of cells in series (2, 3 or 4), only for the battery level in %
+  battery_factor: "3.0"           # divider (2 MΩ + 1 MΩ) / 1 MΩ. Calibrate once with a multimeter:
+                                  # new factor = 3.0 × (multimeter reading / displayed voltage)
+  # Power saving: switching within about 2 s instead of 0.6 s, calculated 30 to 35 instead of 50 to 60 uA
+  # poll_period: 1s
+  # idle_loop_ms: "1000"
+
+packages:
+  names: !include battery_light_switch/names_${language}.yaml
+  base: !include battery_light_switch/base.yaml
+
+# Commissioning on USB only (take the batteries out of the light first), then uncomment:
+# nrf52_low_power:
+#   disable_usb_uart: false
+# logger:
+#   level: DEBUG

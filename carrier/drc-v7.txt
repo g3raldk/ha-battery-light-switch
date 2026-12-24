@@ -1,0 +1,32 @@
+** Drc report for battery-light-switch-v7.kicad_pcb **
+** Created on 2026-12-06 19:14:21 **
+
+** Found 11 DRC violations **
+[lib_footprint_issues]: The current configuration does not include the library 'battery_light_switch'.
+    @(100.0000 mm, 100.0000 mm): Footprint U1
+[lib_footprint_issues]: The current configuration does not include the library ''.
+    @(114.1000 mm, 109.2000 mm): Footprint C3
+[lib_footprint_issues]: The current configuration does not include the library 'battery_light_switch'.
+    @(100.0000 mm, 100.0000 mm): Footprint J1
+[lib_footprint_issues]: The current configuration does not include the library ''.
+    @(127.0000 mm, 108.0000 mm): Footprint R5
+[lib_footprint_issues]: The current configuration does not include the library ''.
+    @(105.4000 mm, 115.8000 mm): Footprint R6
+[lib_footprint_issues]: The current configuration does not include the library ''.
+    @(105.0000 mm, 103.0000 mm): Footprint R3
+[lib_footprint_issues]: The current configuration does not include the library ''.
+    @(105.0000 mm, 107.3000 mm): Footprint R4
+[lib_footprint_issues]: The current configuration does not include the library ''.
+    @(106.7500 mm, 107.3000 mm): Footprint C4
+[lib_footprint_issues]: The current configuration does not include the library ''.
+    @(107.7000 mm, 103.7000 mm): Footprint C2
+[lib_footprint_issues]: The current configuration does not include the library ''.
+    @(112.0000 mm, 104.6000 mm): Footprint U2
+[lib_footprint_issues]: The current configuration does not include the library ''.
+    @(108.9000 mm, 113.3000 mm): Footprint Q1
+
+** Found 0 unconnected pads **
+
+** Found 0 Footprint errors **
+
+** End of Report **

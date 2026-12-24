@@ -1,0 +1,10 @@
+# ESPHome build output and local secrets
+.esphome/
+secrets.yaml
+# firmware images contain the Thread network key
+*.uf2
+# intermediate files of tools/ and carrier/build.sh
+build/
+__pycache__/
+# STL files written by examples/wax-candle/source/model.py
+examples/wax-candle/source/stl/
