@@ -111,6 +111,11 @@ Two consequences of the dataset in the firmware:
   <img src="carrier/images/board-bottom.png" width="400" alt="Carrier board v7, bottom side">
 </p>
 
+<p align="center">
+  <img src="carrier/images/boards-photo.png" width="420" alt="Photo: the bare carrier board, the same board with XIAO and screw terminal, and a 2 euro coin">
+</p>
+<p align="center"><sub>Left: the board as delivered. Middle: with the XIAO and a screw terminal soldered on, R5 still empty. The 2 euro coin (25.75 mm) shows the size.</sub></p>
+
 | Ref | Part | Purpose |
 | --- | --- | --- |
 | U1 | Seeed Studio XIAO nRF52840 on 2 × 7-pin headers | microcontroller with Thread radio (you solder it) |
