@@ -1,4 +1,4 @@
-"""Wax LED candle for the HA Battery Light Switch: all printed parts (mm, z = 0 is the table). The flame is in flame.py.
+"""Wax LED candle for the HA Battery Light Switch: all printed parts (mm, z = 0 is 2.4 mm above the table). The flame is in flame.py.
 Run `python3 model.py` to write the STL files into stl/. Needs numpy, scipy, scikit-image, trimesh, manifold3d.
 Sizes marked NOMINAL are dealer or plan values of bought parts."""
 import numpy as np, trimesh, manifold3d as m3, flame as flm
@@ -6,7 +6,11 @@ from manifold3d import Manifold, CrossSection, Mesh
 
 # --- body
 H, RO, WALL = 150.0, 41.0, 2.4   # H = highest point of the rim
-RI = RO - WALL                    # lower part, carries deck and lid
+RI = RO - WALL                    # seat of the insert
+RB = 39.0                         # opening below the seat: wide enough that the insert slides in with 0.8 mm play on each side
+EXT = 2.4                         # the shell reaches this far below z = 0 and takes in the lid; the candle is 152.4 mm high
+LEDGE_R, REC_R = 38.2, 39.6       # 45 deg ledge the lid rests against, recess that holds the lid
+LEDGE_CUT = [(-58.5, -6.5), (44.0, 58.5)]   # no ledge where the hooks go in and beside the corners of the battery holder (degrees from +y and -y)
 THIN = 1.26                       # glowing walls: 3 lines of 0.42 mm
 RT = RO - THIN
 ZF = 123.5                        # pool floor
@@ -17,8 +21,9 @@ Z1, Z2 = 100.0, 114.5             # window of the hollow ring towards the body L
 S37 = np.tan(np.radians(37))
 def bowl_under(r): return Z2 + (r - TUBE_R) * S37        # 37 deg slope = 53 deg overhang, hidden
 # Glow profile: the wall grows towards the bottom, so the light fades out evenly (fitted with fit3.py)
-GLOW_Z = [43.0, 48.0, 52.0, 56.0, 61.0, 67.0, 73.0, 80.0, 88.0, 96.0, 104.0, 112.0, 120.0, 140.0]
-GLOW_T = [3.50, 3.50, 4.45, 7.35, 8.45, 7.40, 6.65, 5.00, 4.20, 3.60, 2.85, 2.05, 1.35, 1.35]
+# checked against the printed candle: an even fade without a bright ring
+GLOW_Z = [43.0, 47.0, 51.0, 55.0, 59.0, 63.0, 68.0, 73.0, 78.0, 83.0, 88.0, 93.0, 98.0, 103.0, 108.0, 113.0, 118.0, 123.0, 128.0, 133.0, 138.0]
+GLOW_T = [3.60, 3.60, 4.10, 6.70, 8.50, 8.29, 7.47, 6.68, 5.76, 4.96, 4.47, 3.89, 3.56, 3.17, 2.85, 2.45, 2.02, 1.70, 1.50, 1.38, 1.35]
 FLOOR = [(TUBE_R, Z1), (15.0, 92.5), (24.0, 73.0), (31.0, 58.7), (37.0, 50.4), (46.0, 41.4)]   # top of the light room floor (r, z)
 UNDER = [(39.2, 46.0), (26.0, 59.2), (19.0, 70.5), (9.4, 93.2), (LOW_R, 96.0)]                 # its underside, 45 deg or steeper: prints without supports
 # --- bought parts (NOMINAL)
@@ -80,23 +85,50 @@ def shell_solid(variant):
     return _C[variant]
 def shell_mesh(variant):
     W, base = shell_solid(variant)
-    W -= revolve([(0, -1), (RI, -1), (RI, 50), *UNDER, (LOW_R, ZS), (HOLE_R, ZS + LOW_R - HOLE_R), (HOLE_R, ZF - .9), (HOLE_R + 1.4, ZF + .5), (0, ZF + .5)], 360)
-    foot = revolve([(RI - .01, -1), (RI + .6, -1), (RI + .6, 0), (RI, .6), (RI - .01, .6)]) + revolve([(39.9, -1), (60, -1), (60, .8), (41.6, .8), (40.8, 0), (39.9, 0)]) ^ cyl(60, -1, .8)
+    C = W.slice(.02); W += C.extrude(EXT - .36 + .02).translate((0, 0, .36 - EXT))      # lower end: same outline, 2.4 mm longer
+    for k in range(3): W += C.offset(-.1 * (3 - k), m3.JoinType.Round).extrude(.13).translate((0, 0, .12 * k - EXT))   # small even chamfer, one step per layer
+    W -= revolve([(0, -EXT - 1), (REC_R, -EXT - 1), (REC_R, LEDGE_R - REC_R), (LEDGE_R, 0), (LEDGE_R, 1.4), (RB, 1.4 + RB - LEDGE_R), (RB, HOOK_Z + .6), (RI, HOOK_Z + .6 + RB - RI), (RI, 50), *UNDER, (LOW_R, ZS), (HOLE_R, ZS + LOW_R - HOLE_R), (HOLE_R, ZF - .9), (HOLE_R + 1.4, ZF + .5), (0, ZF + .5)], 360)
+    for a, b in LEDGE_CUT:
+        for k in (90, 270): W -= sector(60, a + k, b + k, -EXT - 1, 3) ^ cyl(RB, -EXT - 1, 3, seg=360)
+    foot = revolve([(REC_R - .01, -1), (REC_R + .24, -1), (REC_R + .24, 0), (REC_R, .24), (REC_R - .01, .24)]).translate((0, 0, -EXT))
     return W - ring_cavity(base) - foot
 def seat_z(r): return DECK_Z + DECK_T + (DECK_R - r)     # 45 deg cone seat between shell and deck
-LUG = 8.0; TWIST = 19.0
+RING_R = 33.8                       # ring above the seat, solid up to the floor of the light room: stiffens the opening and keeps the dark inside from showing through
+# ---------------------------------------------------------------- bayonet: two long lugs beside the long sides of the battery holder
+# Angles in degrees from the +y (and -y) axis, counter-clockwise seen from above = clockwise seen from below = closing.
+# The top of the lug and the underside of the hook are the same helix (like a thread), so they always touch with their full length.
+# The lid is pulled up until its 45 degree edge rests against the ledge of the shell. Tolerances only change the closing angle.
+LUG_A, LUG_B = -7.0, 36.0           # lug from .. to
+TAB_A, TAB_B = -36.5, -8.5          # hook of the lid when it is put in
+STOPS = [(-40.5, -37.6), (37.4, 40.3)]   # ribs in the shell: open and closed end of the turn
+TURN = 34.0                         # nominal closing angle; possible 20 .. 45
+RISE = .045                         # mm per degree, 3.9 degrees slope, self-locking
+LUG_R = 37.3                        # inner radius of lugs and ribs; the deck of the insert (36.5) passes
+POST_A, POST_R = 22.9, 37.6         # local step back of the lug, lets four posts on the deck (radius 36.73) pass
+LUG_Z0, LUG_ZB, LUG_ZT = 3.6, 5.4, 6.9   # underside at the wall, underside at the tip, top at the tip at LUG_A
+T30 = float(np.tan(np.radians(30)))
+def helix(a): return LUG_ZT + RISE * (a - LUG_A)
+def sweep(sec, a, b, step=.5):
+    """Convex section sec(angle) -> [(r, z)], swept from a to b degrees around +y."""
+    n = max(2, int(round((b - a) / step)) + 1); P = []
+    for q in np.linspace(a, b, n):
+        t = np.radians(90 + q); P.append(np.array([(r * np.cos(t), r * np.sin(t), z) for r, z in sec(q)]))
+    return Manifold.batch_boolean([Manifold.hull_points(np.vstack(P[i:i + 2])) for i in range(n - 1)], m3.OpType.Add)
+def shell_lugs():
+    e = RB + .4; zb = lambda r: LUG_ZB - (r - LUG_R)
+    lead = lambda q: min(0.0, (q - LUG_A - 3.0) * .25)                                         # first 3 degrees fall away
+    tip = lambda q: float(np.interp(abs(q - POST_A), [5.5, 7.5], [POST_R, LUG_R]))
+    top = lambda q, r: helix(q) + lead(q) + (r - LUG_R) * T30
+    L = sweep(lambda q: [(e, zb(e)), (tip(q), zb(tip(q))), (tip(q), top(q, tip(q))), (e, top(q, e))], LUG_A, LUG_B)
+    for a, b in STOPS: L += sweep(lambda q: [(e, zb(e)), (LUG_R, LUG_ZB), (LUG_R, 13.0), (e, 13.0 + (e - LUG_R))], a, b)
+    L -= box(-.6, .6, 30, RB - .3, 3, 9) ^ sweep(lambda q: [(36, zb(36) - 3), (e, zb(e) - 3), (e, zb(e) + .5), (36, zb(36) + .5)], -3, 3)   # mark on the underside: the screw hole of the insert belongs here
+    return L + L.rotate((0, 0, 180))
 def shell(variant="runs"):
     S = shell_mesh(variant); g = SEAT_GAP * 2 ** .5
-    S += revolve([(RI + .5, seat_z(RI + .5) + g), (RI + .5, 28.5), (33.8, 28.5), (33.8, seat_z(33.8) + g)])
+    S += revolve([(RI + .5, seat_z(RI + .5) + g), (RI + .5, 85.4 - RI), (RING_R, 85.4 - RING_R + .5), (RING_R, seat_z(RING_R) + g)], 360)
     boss = revolve([(RI + .5, seat_z(RI + .5) + g), (27, seat_z(27) + g), (27, 42), (RI + .5, 42)]) ^ box(-5.5, 5.5, 0, 60, 0, 60)
     boss = boss - cyl(1.3, 20, seat_z(SCREW_R) + 9.5, 0, SCREW_R, seg=32)   # pilot hole, 45 deg underside
-    S += boss + boss.rotate((0, 0, 180))
-    for k in range(4):                                   # four lugs of the lid bayonet, two with a snap ridge
-        L = revolve([(RI + .4, 2.8), (36.8, 4.8), (36.8, 6.0), (RI + .4, 8.0)]) ^ sector(60, -LUG, LUG + 2.3, 0, 12)
-        L += revolve([(RI + .4, 2.8), (36.8, 4.8), (36.8, 10.5), (RI + .4, 10.5)]) ^ sector(60, -LUG - 2.5, -LUG, 0, 12)  # end stop
-        if k % 2 == 0:
-            a_ = np.radians(8.55); L += cyl(.8, 4.4, 6.4, 37.05 * np.cos(a_), 37.05 * np.sin(a_), seg=32)
-        S += L.rotate((0, 0, 90 * k))
+    S += boss + boss.rotate((0, 0, 180)) + shell_lugs()
     return S
 # ---------------------------------------------------------------- flame (flame.py)
 def flame(wall=.84, grip=3, disc=False):
@@ -143,43 +175,26 @@ def sleeve(fit=2, mark=False):
     if mark:
         for k in range(fit): S -= box(0, 9, -.5, .5, 90, z + 1.2).rotate((0, 0, 270 + 40 * (k - (fit - 1) / 2)))
     return S
-# ---------------------------------------------------------------- lid: bayonet with a wedge
-# The shell has four lugs (section see shell(), -8..10.3 deg), end stops at -10.5..-8 deg,
-# snap pins on lugs 0 and 2 at 8.55 deg. Each lid tab is a C that takes a lug; turning on, the C narrows,
-# so the lug is clamped between hook and jaw. The tabs end before the battery holder corners (about 34 deg).
-LUG_K = 2.0 / 2.2
-def lug_top(r): return 6.0 + (r - 36.8) * LUG_K
-def lug_bot(r): return 4.8 - (r - 36.8) * LUG_K
-LID_TAB, LID_A0, LID_TURN = 19.5, -7.6, 20.0      # tab length, leading end when closed, turn from inserting to closed
-LID_GRIP = {1: -.10, 2: -.20, 3: -.30}           # interference per side at the closed position, mm: light, medium, firm
-def lid_open(u, final):
-    """Opening of the C at u degrees behind the leading end: wide mouth, free run, then the wedge."""
-    return float(np.interp(u, [-2, 0, 2.5, 6, 17.9, LID_TAB + 2], [1.2, 1.2, .55, .55, final, final - .12]))
-def lid_tab(final):
-    a0, a1 = LID_A0, LID_A0 + LID_TAB
-    T = revolve([(34.6, 2.0), (38.3, 2.0), (38.3, 9.6), (34.6, 9.6)], 1440) ^ sector(60, a0, a1, 0, 12)
-    T -= revolve([(35.9, 4.05), (37.6, 4.05), (37.6, 6.75), (35.9, 6.75)], 1440) ^ sector(60, a0 - 1, a1 + 1, 0, 12)   # room for the snap pins
-    S = []
-    for u in np.arange(-1.0, LID_TAB + 1.01, .25):
-        d = lid_open(u, final); t = np.radians(a0 + u)
-        sec = [(37.2, lug_bot(37.2) - d), (39.6, lug_bot(39.6) - d), (39.6, lug_top(39.6) + d), (37.2, lug_top(37.2) + d)]
-        S.append(np.array([(r * np.cos(t), r * np.sin(t), z) for r, z in sec]))
-    W = Manifold.batch_boolean([Manifold.hull_points(np.vstack(S[i:i + 2])) for i in range(len(S) - 1)], m3.OpType.Add)
-    return T - W
-def lid(grip=2, turn=0.0, mark=True):
-    """Bottom lid: four long tabs that clamp on the lugs, a coin slot right through, arrow for the closing direction."""
-    L = cyl(RI - .8, .6, 1.1, r2=RI - .3) + cyl(RI - .3, 1.1, 2.6)
-    t = lid_tab(LID_GRIP[grip])
-    for k in range(4): L += t.rotate((0, 0, 90 * k))
-    L += hull(cyl(3.05, 2.0, 4.0, -12.05, 0, seg=40), cyl(3.05, 2.0, 4.0, 12.05, 0, seg=40))         # collar: the coin goes in 3.4 mm
-    L -= hull(cyl(1.45, 0, 6, -12.05, 0, seg=32), cyl(1.45, 0, 6, 12.05, 0, seg=32))                  # coin slot, through
-    if mark:   # engraved on the underside: arrow in the closing direction, 1 to 3 dots for the grip
-        arc = revolve([(24.2, 0), (26.3, 0), (26.3, 1.1), (24.2, 1.1)], 360) ^ sector(40, 72, 118, -1, 2)
-        a = np.radians([72, 72, 58]); r = [21.8, 28.7, 25.25]
-        head = poly([(r[i] * np.cos(a[i]), r[i] * np.sin(a[i])) for i in range(3)]).extrude(1.1)
-        L -= arc + head
-        for k in range(grip):
-            q = np.radians(250 + 6 * k); L -= cyl(.9, 0, 1.1, 25.25 * np.cos(q), 25.25 * np.sin(q), seg=24)
+# ---------------------------------------------------------------- lid: two hooks, thick plate, coin slot
+FLG_R, FLG_T = 39.1, 2.0            # edge of the lid, inside the recess of the shell; its underside stays 0.4 mm above the table
+PLUG_R, PLUG_Z = 37.7, 3.2          # plate inside the ledge, its top; the cells end at 4.5
+LID_GAP = -.4                       # hooks 0.4 mm lower than drawn: makes up for the height error of the print, the lid then clamps at about 35 degrees
+HOOK_R, WEB_R0, WEB_R1, HOOK_Z = 38.55, 33.7, 36.8, 13.0
+SLOT_W, SLOT_L, SLOT_D = 2.9, 27.0, 4.0
+def lid(turn=0.0, gap=LID_GAP, mark=True):
+    """gap: extra play under the hooks in mm (closes gap / RISE degrees later)."""
+    L = revolve([(0, -FLG_T), (FLG_R - .3, -FLG_T), (FLG_R, -FLG_T + .3), (FLG_R, LEDGE_R - FLG_R), (PLUG_R, LEDGE_R - PLUG_R), (PLUG_R, PLUG_Z - .5), (PLUG_R - .5, PLUG_Z), (0, PLUG_Z)], 360)   # 45 deg edge rests against the ledge
+    u = lambda q, r: helix(q + TURN) + gap + (r - LUG_R) * T30 + max(0.0, (q - TAB_B + 3.0) * .25)           # underside of the hook, leading end lifted
+    W = sweep(lambda q: [(WEB_R0, 2.0), (WEB_R1, 2.0), (WEB_R1, HOOK_Z), (WEB_R0 + .8, HOOK_Z), (WEB_R0, HOOK_Z - .8)], TAB_A, TAB_B)
+    W += sweep(lambda q: [(WEB_R0 - .8, PLUG_Z - .3), (WEB_R1, PLUG_Z - .3), (WEB_R1, PLUG_Z + .8), (WEB_R0, PLUG_Z + .8)], TAB_A + 1.5, TAB_B)   # thicker foot
+    W += sweep(lambda q: [(WEB_R1 - 1, u(q, WEB_R1 - 1)), (HOOK_R, u(q, HOOK_R)), (HOOK_R, HOOK_Z - .8), (HOOK_R - .8, HOOK_Z), (WEB_R1 - 1, HOOK_Z)], TAB_A, TAB_B)
+    L += W + W.rotate((0, 0, 180))
+    r = SLOT_W / 2; e = SLOT_L / 2 - r; z = -FLG_T
+    L -= hull(cyl(r, z - 1, z + SLOT_D, -e, 0, seg=32), cyl(r, z - 1, z + SLOT_D, e, 0, seg=32)) + hull(*[cyl(r + .6, z - .01, z + .6, x, 0, r2=r, seg=32) for x in (-e, e)])
+    if mark:   # engraved arrow on the underside: closing direction
+        arc = revolve([(24.2, z - 1), (26.3, z - 1), (26.3, z + .6), (24.2, z + .6)], 360) ^ sector(60, 62, 108, -5, 2)
+        a = np.radians([108, 108, 122]); q = [21.8, 28.7, 25.25]
+        L -= arc + poly([(q[i] * np.cos(a[i]), q[i] * np.sin(a[i])) for i in range(3)]).extrude(1.6).translate((0, 0, z - 1))
     return L.rotate((0, 0, turn))
 # ---------------------------------------------------------------- bought parts
 def parts():
@@ -220,7 +235,7 @@ def printable():
     """All parts in print position, lowest point on z = 0."""
     q = {"candle_shell": shell("runs").simplify(.015), "candle_insert": insert(),
          "candle_light_sleeve_3x": sum((sleeve(k, True).translate((22 * (k - 2), 0, 0)) for k in (1, 3)), sleeve(2, True)),
-         "candle_lid_3x": row([lid(g) for g in (1, 2, 3)], 80),
+         "candle_lid_bayonet": lid(),
          "candle_flame_tongues_thick_and_thin": row([centred(flm.flame(w, 3, True)) for w in (.84, .45)], 23)}
     return {n: M if "flame" in n else centred(M) for n, M in q.items()}
 if __name__ == "__main__":

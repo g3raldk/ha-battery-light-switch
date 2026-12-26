@@ -12,7 +12,7 @@ A pillar candle printed in white PLA that looks like a wax candle burnt down a l
 
 | | |
 | --- | --- |
-| Size | Ø 82 to 86 mm, 150 mm high, flame up to 159.5 mm |
+| Size | Ø 82 to 86 mm, 152 mm high, flame up to 162 mm |
 | Electronics | carrier board v7 with XIAO nRF52840, Thread |
 | Light | LED 1 (5 mm, clear) in the flame, LED 2 (3 mm, diffused) lights the body, both warm white |
 | Power | 3 × AA, no switch: the candle is switched from Home Assistant only |
@@ -39,7 +39,7 @@ For assembly you also need:
 - 2 screws M3 × 16 (insert to shell) and 1 screw M3 × 10 (locks the board). Self-tapping screws for plastic or plain machine screws, both cut their thread in PLA.
 - 2 countersunk screws M3 × 8 with nuts for the battery holder. The insert has the matching holes: 32 mm apart, across the cells. For a holder without holes, use thin double-sided tape of at most 0.3 mm. Foam tape is too thick, the cells would then touch the bottom lid.
 - Thin stranded wire (at most 1.5 mm thick with insulation), heat-shrink tubing, two-part epoxy or hot glue.
-- About 300 g white PLA and about 35 g black or dark PLA.
+- About 330 g white PLA and about 35 g black or dark PLA.
 
 ## 2 Printing
 
@@ -55,15 +55,15 @@ Every part comes in two forms, already in print position:
 | `candle_insert` | 1 | insert with tower, deck and board rails | **black** or dark and opaque |
 | `candle_light_sleeve_3x` | 1 | three light sleeves: loose, normal, tight | white |
 | `candle_flame_tongues_thick_and_thin` | 1 | two flames: 0.84 mm wall and 0.45 mm wall | white |
-| `candle_lid_3x` | 1 | three bottom lids: light, medium, firm clamping | white |
-| `candle_shell` | 1 | shell, about 259 g, about 17 hours | white |
+| `candle_lid_bayonet` | 1 | bottom lid with bayonet lock and coin slot, about 20 g | white |
+| `candle_shell` | 1 | shell, about 290 g, about 18 hours | white |
 
 - The shell needs 100 % infill, otherwise the infill pattern shows in the wall when it glows. With 10 wall loops the glowing wall consists of loops only.
-- The wall gets thicker towards the bottom (1.35 to 8.4 mm), so the light fades out. A white insert would carry light downwards, so print it dark.
+- The wall gets thicker towards the bottom (1.35 to 8.5 mm), so the light fades out evenly. Below the light chamber it stays about 7 mm thick down to the insert, so the dark parts inside do not show through in daylight. A white insert would carry light downwards, so print it dark.
 - **Flames:** each one stands on a thin disc that keeps it on the bed; without it, the narrow foot broke loose during printing. So no brim. After printing, snap the disc off: it hangs on eight tabs that are only one layer thick. Trim what is left of the tabs, then clear the slot in the foot if it is stringy.
 - Both flames fit the same light sleeve: the 0.84 mm wall glows more evenly, the 0.45 mm wall gives a brighter tip. Two wall loops suit both, only one line fits into the thin wall anyway.
 - The three light sleeves are marked at the lower edge: 1 notch loose, 2 notches normal, 3 notches tight. Try them on the insert without the LED and keep the one that goes on with a firm push and stays on by itself.
-- The three lids have 1, 2 or 3 dots on the underside, for light, medium and firm clamping. Pick the lid only after the insert is screwed into the shell: the screws pull the shell slightly out of shape. On the finished candle the one with 1 dot fits best.
+- The lid clamps like a flat thread: two long hooks run up on two long lugs in the shell. Small deviations of the print only change how far it turns, between about 25° and 43°. If it turns up to the stop without clamping, or clamps much earlier, only the lid needs printing again: change `LID_GAP` in `source/model.py`, 0.1 mm less closes about 2° earlier.
 - Print insert, light sleeve and flames first and try the board and the battery holder in them. If something does not fit, only a small part needs printing again, not the shell.
 
 ### 2.1 Print settings
@@ -78,8 +78,8 @@ These are the settings in the `3mf/` projects (Bambu Studio 2.9). Everything not
 | Wall generator | Arachne | Arachne | Classic | Classic | Classic |
 | Only one wall on top surfaces | off | off | on | on | on |
 | Avoid crossing walls | on | on | off | off | off |
-| **Strength:** wall loops | 10 | 2 | 2 | 3 | 3 |
-| Sparse infill density | 100 % | 0 % | 0 % | 20 % | 20 % |
+| **Strength:** wall loops | 10 | 2 | 2 | 3 | 4 |
+| Sparse infill density | 100 % | 0 % | 0 % | 20 % | 40 % |
 | Sparse infill pattern | Rectilinear | – | – | Grid | Gyroid |
 | Infill/wall overlap | 100 % | 15 % | 15 % | 15 % | 15 % |
 | **Speed (mm/s):** initial layer | 25 | 20 | 50 | 50 | 50 |
@@ -162,14 +162,14 @@ After that first flash over USB, all further updates go over Thread with the can
 6. **Board:** cut solder tips on the back shorter than 3 mm (there are 3.4 mm of room). Slide the board from above into the rails, terminal at the top, USB socket to the side. The rails take boards up to 21.5 mm wide and 1.9 mm thick. Screw in the M3 × 10; it locks the board.
 7. **Wires** into J1 (section 3).
 8. **Test run without the shell:** put the cells in. Both LEDs must flicker and switch from Home Assistant. Take the cells out again.
-9. **Shell:** slide it from above over the insert; the funnel guides LED 1 through the opening in the wax floor. Turn the two screw holes of the deck onto the bosses in the shell, then screw in 2 × M3 × 16 from below, only until the insert sits firmly.
+9. **Shell:** slide it from above over the insert; the funnel guides LED 1 through the opening in the wax floor. The insert goes in with 0.8 mm of play and can be turned; a small groove on the underside of each of the two long lugs in the shell shows where the two screw holes of the deck belong. Then screw in 2 × M3 × 16 from below, only until the insert sits firmly.
 10. **Flame** last: push it from above over LED 1 and down until it rests on the wax floor. Two ribs in its foot clamp on the tip of the light sleeve, the slot lets the foot give a little. To take it off, pull it straight up.
 
 <p align="center">
   <img src="images/fits.png" width="520" alt="Section through light sleeve and flame">
 </p>
 
-11. **Cells:** put them in, set the bottom lid on and turn it by about 20° with a coin in the direction of the arrow (counter-clockwise, seen from below) until it clamps. To open it, turn it the other way. If it does not clamp well, try one of the other two lids.
+11. **Cells:** put them in and set the bottom lid into the shell, with its two hooks beside the long sides of the battery holder. It fits in two positions, half a turn apart. Turn it by about 35° with a coin in the direction of the arrow (clockwise, seen from below) until it clamps. To open it, turn it the other way. The closed lid sits inside the shell, the candle stands on the edge of the shell.
 
 <p align="center">
   <img src="images/bottom.png" width="720" alt="Underside with and without the bottom lid">

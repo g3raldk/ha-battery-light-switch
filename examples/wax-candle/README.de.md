@@ -12,7 +12,7 @@ Eine Stumpenkerze aus weißem PLA, die aussieht wie eine schon etwas heruntergeb
 
 | | |
 | --- | --- |
-| Maße | Ø 82 bis 86 mm, 150 mm hoch, Flamme bis 159,5 mm |
+| Maße | Ø 82 bis 86 mm, 152 mm hoch, Flamme bis 162 mm |
 | Elektronik | Platine v7 mit XIAO nRF52840, Thread |
 | Licht | LED 1 (5 mm, klar) in der Flamme, LED 2 (3 mm, diffus) für den Körper, beide warmweiß |
 | Strom | 3 × AA, kein Schalter: die Kerze wird nur über Home Assistant geschaltet |
@@ -39,7 +39,7 @@ Für den Zusammenbau außerdem:
 - 2 Schrauben M3 × 16 (Einsatz an Hülle) und 1 Schraube M3 × 10 (sperrt die Platine). Selbstschneidende Schrauben für Kunststoff oder gewöhnliche Maschinenschrauben, beide schneiden ihr Gewinde in PLA selbst.
 - 2 Senkkopfschrauben M3 × 8 mit Muttern für den Batteriehalter. Der Einsatz hat die passenden Löcher: 32 mm Abstand, quer zu den Zellen. Für einen Halter ohne Löcher dünnes doppelseitiges Klebeband mit höchstens 0,3 mm. Schaumklebeband ist zu dick, die Zellen würden dann am Bodendeckel anstehen.
 - Dünne Litze (mit Isolierung höchstens 1,5 mm dick), Schrumpfschlauch, 2-Komponenten-Epoxid oder Heißkleber.
-- Rund 300 g weißes PLA und rund 35 g schwarzes oder dunkles PLA.
+- Rund 330 g weißes PLA und rund 35 g schwarzes oder dunkles PLA.
 
 ## 2 3D-Druck
 
@@ -55,15 +55,15 @@ Jedes Teil gibt es in zwei Formen, beide schon in Druckposition:
 | `candle_insert` | 1 | Einsatz mit Turm, Deck und Schienen für die Platine | **schwarz** oder dunkel und deckend |
 | `candle_light_sleeve_3x` | 1 | drei Leuchthülsen: weit, normal, eng | weiß |
 | `candle_flame_tongues_thick_and_thin` | 1 | zwei Flammen: Wand 0,84 mm und 0,45 mm | weiß |
-| `candle_lid_3x` | 1 | drei Bodendeckel: klemmen leicht, mittel, fest | weiß |
-| `candle_shell` | 1 | Hülle, rund 259 g, rund 17 Stunden | weiß |
+| `candle_lid_bayonet` | 1 | Bodendeckel mit Bajonettverschluss und Münzschlitz, rund 20 g | weiß |
+| `candle_shell` | 1 | Hülle, rund 290 g, rund 18 Stunden | weiß |
 
 - Die Hülle braucht 100 % Füllung, sonst zeichnet sich das Füllmuster beim Leuchten in der Wand ab. Mit 10 Wandlinien besteht die leuchtende Wand nur aus umlaufenden Linien.
-- Die Wand wird nach unten dicker (1,35 bis 8,4 mm), damit das Licht ausläuft. Ein weißer Einsatz würde Licht nach unten leiten, deshalb dunkel drucken.
+- Die Wand wird nach unten dicker (1,35 bis 8,5 mm), damit das Licht gleichmäßig ausläuft. Unter dem Leuchtraum bleibt sie bis zum Einsatz rund 7 mm dick, damit das dunkle Innenleben bei Tageslicht nicht durchscheint. Ein weißer Einsatz würde Licht nach unten leiten, deshalb dunkel drucken.
 - **Flammen:** Jede steht auf einer dünnen Scheibe, die sie auf dem Druckbett hält; ohne sie ist der schmale Fuß beim Drucken abgerissen. Also kein Brim. Nach dem Druck die Scheibe abbrechen, sie hängt an acht Stegen, die nur eine Schicht dick sind. Reste der Stege abschneiden und den Schlitz im Fuß von Fäden befreien.
 - Beide Flammen passen auf dieselbe Leuchthülse: 0,84 mm Wand leuchtet gleichmäßiger, 0,45 mm hat die hellere Spitze. Zwei Wandlinien passen für beide, in die dünne Wand geht ohnehin nur eine Linie.
 - Die drei Leuchthülsen sind am unteren Rand markiert: 1 Kerbe weit, 2 Kerben normal, 3 Kerben eng. Probiere sie ohne LED am Einsatz und nimm die, die sich mit kräftigem Druck aufschieben lässt und von selbst hält.
-- Die drei Deckel haben auf der Unterseite 1, 2 oder 3 Punkte für leichtes, mittleres und festes Klemmen. Wähle den Deckel erst, wenn der Einsatz in der Hülle verschraubt ist: Die Schrauben verziehen die Hülle ein wenig. An der fertigen Kerze passt der mit 1 Punkt am besten.
+- Der Deckel klemmt wie ein flaches Gewinde: Zwei lange Haken laufen auf zwei lange Nasen in der Hülle auf. Kleine Abweichungen im Druck ändern nur, wie weit er sich dreht, zwischen rund 25° und 43°. Dreht er sich bis zum Anschlag, ohne zu klemmen, oder klemmt er viel früher, ist nur der Deckel neu zu drucken: `LID_GAP` in `source/model.py` ändern, 0,1 mm weniger schließt rund 2° früher.
 - Zuerst Einsatz, Leuchthülse und Flammen drucken und Platine und Batteriehalter probeweise einsetzen. Passt etwas nicht, ist nur ein kleines Teil neu zu drucken und nicht die Hülle.
 
 ### 2.1 Druckeinstellungen
@@ -78,8 +78,8 @@ Das sind die Einstellungen der Projekte in `3mf/` (Bambu Studio 2.9). Alles, was
 | Wandgenerator | Arachne | Arachne | Klassisch | Klassisch | Klassisch |
 | Nur eine Wand auf den oberen Flächen | aus | aus | ein | ein | ein |
 | Vermeiden von Wandüberquerungen | ein | ein | aus | aus | aus |
-| **Stärke:** Wandlinien | 10 | 2 | 2 | 3 | 3 |
-| Fülldichte | 100 % | 0 % | 0 % | 20 % | 20 % |
+| **Stärke:** Wandlinien | 10 | 2 | 2 | 3 | 4 |
+| Fülldichte | 100 % | 0 % | 0 % | 20 % | 40 % |
 | Füllmuster | Geradlinig | – | – | Gitter | Gyroid |
 | Überlappung Füllung/Wand | 100 % | 15 % | 15 % | 15 % | 15 % |
 | **Geschwindigkeit (mm/s):** erste Schicht | 25 | 20 | 50 | 50 | 50 |
@@ -162,14 +162,14 @@ Nach diesem ersten Flashen per USB gehen alle weiteren Updates über Thread, bei
 6. **Platine:** Lötspitzen auf der Rückseite kürzer als 3 mm abschneiden (Platz sind 3,4 mm). Platine von oben in die Schienen schieben, Klemme oben, USB-Buchse seitlich. Die Schienen nehmen Platinen bis 21,5 mm Breite und 1,9 mm Dicke. M3 × 10 eindrehen, sie sperrt die Platine.
 7. **Adern** in J1 klemmen (Abschnitt 3).
 8. **Probelauf ohne Hülle:** Zellen einlegen. Beide LEDs müssen flackern und sich in Home Assistant schalten lassen. Zellen wieder herausnehmen.
-9. **Hülle** von oben über den Einsatz schieben, der Trichter führt LED 1 durch die Öffnung im Wachsboden. Die beiden Schraubenlöcher im Deck auf die Dome in der Hülle drehen, dann 2 × M3 × 16 von unten eindrehen, nur bis der Einsatz fest sitzt.
+9. **Hülle** von oben über den Einsatz schieben, der Trichter führt LED 1 durch die Öffnung im Wachsboden. Der Einsatz geht mit 0,8 mm Spiel hinein und lässt sich drehen; eine kleine Kerbe an der Unterseite der beiden langen Nasen in der Hülle zeigt, wo die zwei Schraubenlöcher im Deck hingehören. Dann 2 × M3 × 16 von unten eindrehen, nur bis der Einsatz fest sitzt.
 10. **Flamme** zuletzt von oben über LED 1 stecken und hinunterdrücken, bis sie am Wachsboden aufliegt. Zwei Rippen in ihrem Fuß klemmen auf der Spitze der Leuchthülse, durch den Schlitz gibt der Fuß etwas nach. Zum Abnehmen gerade nach oben ziehen.
 
 <p align="center">
   <img src="images/de/fits.png" width="520" alt="Schnitt durch Leuchthülse und Flamme">
 </p>
 
-11. **Zellen** einlegen, Bodendeckel ansetzen und mit einer Münze rund 20° in Pfeilrichtung drehen (von unten gesehen gegen den Uhrzeigersinn), bis er klemmt. Zum Öffnen in die andere Richtung drehen. Klemmt er nicht gut, einen der beiden anderen Deckel probieren.
+11. **Zellen** einlegen und den Bodendeckel in die Hülle setzen, seine zwei Haken neben den Längsseiten des Batteriehalters. Er passt in zwei Stellungen, um eine halbe Drehung versetzt. Mit einer Münze rund 35° in Pfeilrichtung drehen (von unten gesehen im Uhrzeigersinn), bis er klemmt. Zum Öffnen in die andere Richtung drehen. Der geschlossene Deckel sitzt in der Hülle, die Kerze steht auf dem Rand der Hülle.
 
 <p align="center">
   <img src="images/de/bottom.png" width="720" alt="Unterseite mit und ohne Bodendeckel">
