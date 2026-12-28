@@ -239,6 +239,7 @@ After the first flash over USB, new firmware goes over Thread: in the Device Bui
 
 Notes on updates:
 
+- **The update port has no login.** The module accepts updates on UDP port 1337 without a password and without encryption. According to the [ESPHome docs](https://esphome.io/components/ota/zephyr_mcumgr/), any device that can reach the module can upload firmware or restart it, and it does not need the key of your Thread network for that. Use this only in a network you trust, or block the port in your firewall for everything except the machine that runs the ESPHome Device Builder.
 - **Leave the module alone** during the upload and for two minutes after the restart: no reset, no battery change. The new firmware confirms itself after one minute of running. If it crashes or restarts before that, MCUboot goes back to the old one. If the upload stops halfway, the old firmware simply keeps running.
 - **The light comes back as it was before the update:** on or off, brightness and effect, whatever "After power-on" says. The state is saved within about 10 seconds, so a change right before the restart can get lost.
 - **"Logger is not configured!"** at the end is not a failure. The Device Builder tries to open the log after the upload, and this firmware has none, to save current and flash.
